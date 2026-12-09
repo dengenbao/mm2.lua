@@ -1,8 +1,8 @@
 --[[
-    ROCKET • MM2 Utility v8.0 (GitHub Edition)
+    ROCKET • MM2 Utility v8.1 (GitHub Edition)
     Функции: ESP, Highlight, Tracers, Sheriff Aimbot, Knife Aimbot (Manual/Auto), 
               Fly, Noclip, Speed, Jump, TP to Gun, Anti-Void, Anti-AFK.
-    Статус: Полностью стабильная версия для запуска через GitHub (loadstring).
+    Фикс: Телепорт теперь находит оружие на земле и в инвентаре других игроков.
 ]]
 
 -- ========== СЕРВИСЫ ==========
@@ -27,11 +27,11 @@ local Config = {
     GunDropESP = true,
     
     -- Бой
-    Aimbot = false,         -- Аимбот Шерифа (только когда пушка в руках)
+    Aimbot = false,         
     AimbotSmoothness = 0.2,
-    KnifeAim = false,       -- Наводка ножа при клике
-    AutoKnifeThrow = false, -- Авто-бросок ножа
-    AutoEquip = true,       -- Авто-экипировка оружия
+    KnifeAim = false,       
+    AutoKnifeThrow = false, 
+    AutoEquip = true,       
     
     -- Движение
     WalkSpeed = 16,
@@ -52,7 +52,6 @@ local Theme = {
     Gun = Color3.fromRGB(255, 200, 0)
 }
 
--- Очистка предыдущих версий
 if CoreGui:FindFirstChild("ROCKET_UI") then CoreGui.ROCKET_UI:Destroy() end
 if CoreGui:FindFirstChild("ROCKET_ESP") then CoreGui.ROCKET_ESP:Destroy() end
 
@@ -62,7 +61,6 @@ local function getHRP(player)
     return char and char:FindFirstChild("HumanoidRootPart")
 end
 
--- Проверяет, надет ли инструмент В РУКИ (а не просто лежит в рюкзаке)
 local function getEquippedTool(player, toolNames)
     if not player or not player.Character then return nil end
     for _, child in ipairs(player.Character:GetChildren()) do
@@ -103,11 +101,9 @@ local function getRole(player)
     return "Innocent"
 end
 
--- Предсказание позиции (для ножа, чтобы попадать по бегущим)
 local function getPredictedPos(target)
     local hrp = getHRP(target)
     if hrp then 
-        -- Берем текущую позицию + скорость * 0.15 сек + смещение вверх (в голову)
         return hrp.Position + (hrp.Velocity * 0.15) + Vector3.new(0, 1.5, 0) 
     end
     return nil
@@ -122,8 +118,6 @@ local GunESPs = {}
 
 local function createESP(player)
     if player == LocalPlayer or ActiveESPs[player] then return end
-    
-    -- Текст
     local billboard = Instance.new("BillboardGui")
     billboard.Name = "ESP_" .. player.Name
     billboard.AlwaysOnTop = true
@@ -141,7 +135,6 @@ local function createESP(player)
     label.Text = "..."
     label.Parent = billboard
     
-    -- Подсветка
     local highlight = Instance.new("Highlight")
     highlight.Name = "HL_" .. player.Name
     highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
@@ -150,7 +143,6 @@ local function createESP(player)
     highlight.Enabled = Config.ESPHighlight and Config.ESP
     highlight.Parent = ESPFolder
     
-    -- Трассеры (Линии)
     local tracer = Drawing.new("Line")
     tracer.Visible = false
     tracer.Thickness = 1.5
@@ -163,7 +155,6 @@ local function attachESP(player)
     if not ActiveESPs[player] then return end
     local char = player.Character
     if not char then return end
-    
     local head = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
     if head then
         ActiveESPs[player].billboard.Adornee = head
@@ -176,7 +167,6 @@ local function addGunESP(gun)
     if not gun:IsA("Tool") or not (gun.Name:lower():find("gun") or gun.Name:lower():find("revolver")) or GunESPs[gun] then 
         return 
     end
-    
     local handle = gun:WaitForChild("Handle", 2)
     if not handle then return end
 
@@ -238,7 +228,6 @@ local function updateFly()
         if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir = moveDir + Camera.CFrame.RightVector end
         if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir = moveDir + Vector3.new(0,1,0) end
         
-        -- Для мобилок (движение стиком)
         local hum = char and char:FindFirstChildOfClass("Humanoid")
         if hum and moveDir == Vector3.zero and hum.MoveDirection.Magnitude > 0 then
             moveDir = Camera.CFrame.LookVector * hum.MoveDirection.Z + Camera.CFrame.RightVector * hum.MoveDirection.X
@@ -269,7 +258,6 @@ ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = CoreGui
 
--- Плавающая кнопка
 local FloatBtn = Instance.new("TextButton")
 FloatBtn.Size = UDim2.new(0, 60, 0, 60)
 FloatBtn.Position = UDim2.new(0, 20, 0, 200)
@@ -284,7 +272,6 @@ local floatStroke = Instance.new("UIStroke", FloatBtn)
 floatStroke.Color = Color3.fromRGB(100, 100, 255)
 floatStroke.Thickness = 2
 
--- Главное окно
 local MainFrame = Instance.new("Frame")
 MainFrame.Size = UDim2.new(0, 380, 0, 480)
 MainFrame.Position = UDim2.new(0, 90, 0, 150)
@@ -297,17 +284,15 @@ local mainStroke = Instance.new("UIStroke", MainFrame)
 mainStroke.Color = Color3.fromRGB(70, 70, 90)
 mainStroke.Thickness = 1.5
 
--- Заголовок
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, 0, 0, 45)
 Title.BackgroundTransparency = 1
-Title.Text = "🚀 ROCKET • MM2 [v8.0]"
+Title.Text = "🚀 ROCKET • MM2 [v8.1]"
 Title.TextColor3 = Color3.fromRGB(230, 230, 250)
 Title.Font = Enum.Font.GothamBlack
 Title.TextSize = 18
 Title.Parent = MainFrame
 
--- Инфо-панель
 local InfoPanel = Instance.new("TextLabel")
 InfoPanel.Size = UDim2.new(1, -20, 0, 30)
 InfoPanel.Position = UDim2.new(0, 10, 0, 40)
@@ -319,7 +304,6 @@ InfoPanel.TextSize = 12
 InfoPanel.Parent = MainFrame
 Instance.new("UICorner", InfoPanel).CornerRadius = UDim.new(0, 8)
 
--- Вкладки
 local TabContainer = Instance.new("Frame")
 TabContainer.Size = UDim2.new(1, -20, 0, 35)
 TabContainer.Position = UDim2.new(0, 10, 0, 75)
@@ -385,7 +369,6 @@ BtnCbt.MouseButton1Click:Connect(function() switchTab(PageCbt, BtnCbt) end)
 BtnMov.MouseButton1Click:Connect(function() switchTab(PageMov, BtnMov) end)
 BtnMisc.MouseButton1Click:Connect(function() switchTab(PageMisc, BtnMisc) end)
 
--- Создание переключателей
 local function createToggle(parent, name, key, callback)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, -8, 0, 44)
@@ -422,7 +405,6 @@ local function createToggle(parent, name, key, callback)
         btn.Text = Config[key] and "ВКЛ" or "ВЫКЛ"
         TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = Config[key] and Color3.fromRGB(100, 100, 255) or Color3.fromRGB(50, 50, 65)}):Play()
         
-        -- Мгновенное применение
         if key == "ESP" then
             for _, esp in pairs(ActiveESPs) do 
                 esp.billboard.Enabled = Config.ESP and Config.ESPText
@@ -441,7 +423,6 @@ local function createToggle(parent, name, key, callback)
     end)
 end
 
--- Создание слайдеров
 local function createSlider(parent, name, key, min, max, callback)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, -8, 0, 60)
@@ -495,7 +476,6 @@ local function createSlider(parent, name, key, min, max, callback)
     end)
 end
 
--- Заполнение вкладок
 createToggle(PageVis, "ESP Игроков (Highlight)", "ESP")
 createToggle(PageVis, "Подсветка тела", "ESPHighlight")
 createToggle(PageVis, "Текст и дистанция", "ESPText")
@@ -522,6 +502,7 @@ createToggle(PageMov, "Noclip (Сквозь стены)", "Noclip")
 createToggle(PageMisc, "Anti-AFK", "AntiAFK")
 createToggle(PageMisc, "Anti-Void (Спасатель)", "AntiVoid")
 
+-- ========== КНОПКА ТЕЛЕПОРТА (ИСПРАВЛЕНА) ==========
 local tpBtn = Instance.new("TextButton")
 tpBtn.Size = UDim2.new(1, -8, 0, 40)
 tpBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 100)
@@ -532,29 +513,50 @@ tpBtn.TextSize = 14
 tpBtn.BorderSizePixel = 0
 tpBtn.Parent = PageMisc
 Instance.new("UICorner", tpBtn).CornerRadius = UDim.new(0, 10)
+
 tpBtn.MouseButton1Click:Connect(function()
-    local hrp = getHRP(LocalPlayer)
-    if not hrp then return end
-    -- Ищем в первую очередь через созданные ESP
-    for gun in pairs(GunESPs) do
-        if gun:IsDescendantOf(Workspace) and gun:FindFirstChild("Handle") then
-            hrp.CFrame = gun.Handle.CFrame + Vector3.new(0, 3, 0)
-            return
+    local myHRP = getHRP(LocalPlayer)
+    if not myHRP then return end
+    
+    -- 1. Проверяем других игроков (в руках и рюкзаках)
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            local gunInHand = getEquippedTool(p, {"gun", "revolver"})
+            local bp = p:FindFirstChildOfClass("Backpack")
+            local gunInBP = nil
+            if bp then
+                for _, t in ipairs(bp:GetChildren()) do
+                    if t:IsA("Tool") and (t.Name:lower():find("gun") or t.Name:lower():find("revolver")) then
+                        gunInBP = t; break
+                    end
+                end
+            end
+            
+            if gunInHand or gunInBP then
+                local targetHRP = getHRP(p)
+                if targetHRP then
+                    myHRP.CFrame = targetHRP.CFrame + Vector3.new(0, 2, 0)
+                                            return
+                end
+            end
         end
     end
-    -- Если не наш
+    
+    -- 2. Ищем на земле (Workspace)
     for _, obj in ipairs(Workspace:GetDescendants()) do
-        if (obj:IsA("Tool") or obj:IsA("Model")) and (obj.Name:lower():find("gun") or obj.Name:lower():find("revolver")) then
-            local targetPart = obj:FindFirstChild("Handle") or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
-            if targetPart then
-                hrp.CFrame = targetPart.CFrame + Vector3.new(0, 3, 0)
-                return
+        if obj:IsA("Tool") or obj:IsA("Model") then
+            local nameLower = obj.Name:lower()
+            if nameLower:find("gun") or nameLower:find("revolver") or nameLower:find("sheriff") then
+                local targetPart = obj:FindFirstChild("Handle") or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
+                if targetPart then
+                    myHRP.CFrame = targetPart.CFrame + Vector3.new(0, 3, 0)
+                    return
+                end
             end
         end
     end
 end)
 
--- Перетаскивание
 local function makeDraggable(frame, dragPart)
     local dragging, dragStart, startPos
     dragPart.InputBegan:Connect(function(input)
@@ -579,16 +581,14 @@ makeDraggable(FloatBtn, FloatBtn)
 
 FloatBtn.MouseButton1Click:Connect(function() MainFrame.Visible = not MainFrame.Visible end)
 
--- ========== БРОСОК НОЖА ПРИ КЛИКЕ ==========
+-- Бросок ножа при клике
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if gameProcessed then return end
-    -- Проверка на клик/тап
     if Config.KnifeAim and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
         local knife = getEquippedTool(LocalPlayer, {"knife"})
         if knife and getRole(LocalPlayer) == "Murderer" then
             local target = nil
             local closestDist = 100
-            
             for _, p in ipairs(Players:GetPlayers()) do
                 if p ~= LocalPlayer and p.Character then
                     local r = getRole(p)
@@ -596,19 +596,14 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
                         local hrp = getHRP(p)
                         if hrp then
                             local dist = (hrp.Position - Camera.CFrame.Position).Magnitude
-                            if dist < closestDist then 
-                                closestDist = dist
-                                target = p 
-                            end
+                            if dist < closestDist then closestDist = dist; target = p end
                         end
                     end
                 end
             end
-            
             if target then
                 local predPos = getPredictedPos(target)
                 if predPos then
-                    -- Резко наводим и ждем 0.05 сек, чтобы сервер зафиксировал поворот
                     Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, predPos)
                     task.wait(0.05) 
                 end
@@ -617,7 +612,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
     end
 end)
 
--- ========== ОСНОВНОЙ ЦИКЛ ==========
+-- Основной цикл
 for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
 Players.PlayerAdded:Connect(createESP)
 Players.PlayerRemoving:Connect(function(p)
@@ -656,7 +651,6 @@ LocalPlayer.CharacterAdded:Connect(function(char)
     end
 end)
 
--- Anti-AFK
 task.spawn(function()
     while task.wait(60) do
         if Config.AntiAFK and LocalPlayer.Character then
@@ -672,13 +666,10 @@ local lastVoidCheck = 0
 
 RunService.Heartbeat:Connect(function(dt)
     updateTimer = updateTimer + dt
-    
-    -- Логика раз в 0.1 сек (Оптимизация)
     if updateTimer >= 0.1 then
         updateTimer = 0
         local myHRP = getHRP(LocalPlayer)
         
-        -- Инфо-панель
         local murdererName, sheriffName = "Нет", "Нет"
         for _, p in ipairs(Players:GetPlayers()) do
             local r = getRole(p)
@@ -687,7 +678,6 @@ RunService.Heartbeat:Connect(function(dt)
         end
         InfoPanel.Text = string.format("Убийца: %s | Шериф: %s", murdererName, sheriffName)
         
-        -- Обновление ESP
         if Config.ESP then
             for player, esp in pairs(ActiveESPs) do
                 if player.Character and esp.adornee and esp.adornee.Parent then
@@ -710,7 +700,6 @@ RunService.Heartbeat:Connect(function(dt)
                         esp.billboard.Enabled = true
                     end
                     
-                    -- Трассеры
                     if Config.Tracers and myHRP then
                         local screenPoint = Camera:WorldToScreenPoint(esp.adornee.Position)
                         if screenPoint.Z > 0 then
@@ -731,11 +720,9 @@ RunService.Heartbeat:Connect(function(dt)
         end
     end
 
-    -- Движение
     updateFly()
     updateNoclip()
 
-    -- Anti-Void
     if Config.AntiVoid and tick() - lastVoidCheck > 1 then
         lastVoidCheck = tick()
         local hrp = getHRP(LocalPlayer)
@@ -744,7 +731,6 @@ RunService.Heartbeat:Connect(function(dt)
         end
     end
 
-    -- Auto-Equip
     if Config.AutoEquip and LocalPlayer.Character then
         local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
         local char = LocalPlayer.Character
@@ -759,26 +745,20 @@ RunService.Heartbeat:Connect(function(dt)
         end
     end
 
-    -- Аимбот Шерифа (ТОЛЬКО если пушка в руках!)
     if Config.Aimbot and getRole(LocalPlayer) == "Sheriff" then
         local equippedGun = getEquippedTool(LocalPlayer, {"gun", "revolver"})
         if equippedGun then
             local target = nil
             local closestDist = math.huge
-            
             for _, p in ipairs(Players:GetPlayers()) do
                 if p ~= LocalPlayer and p.Character and getRole(p) == "Murderer" then
                     local hrp = getHRP(p)
                     if hrp then
                         local dist = (hrp.Position - Camera.CFrame.Position).Magnitude
-                        if dist < closestDist then 
-                            closestDist = dist
-                            target = p 
-                        end
+                        if dist < closestDist then closestDist = dist; target = p end
                     end
                 end
             end
-            
             if target then
                 local tHead = target.Character:FindFirstChild("Head") or getHRP(target)
                 if tHead then
@@ -789,13 +769,11 @@ RunService.Heartbeat:Connect(function(dt)
         end
     end
 
-    -- АВТО-БРОСОК НОЖА (Отдельная кнопка)
     if Config.AutoKnifeThrow and getRole(LocalPlayer) == "Murderer" and tick() - lastKnifeThrow > 1.5 then
         local knife = getEquippedTool(LocalPlayer, {"knife"})
         if knife then
             local target = nil
             local closestDist = 100
-            
             for _, p in ipairs(Players:GetPlayers()) do
                 if p ~= LocalPlayer and p.Character then
                     local r = getRole(p)
@@ -803,15 +781,11 @@ RunService.Heartbeat:Connect(function(dt)
                         local hrp = getHRP(p)
                         if hrp then
                             local dist = (hrp.Position - Camera.CFrame.Position).Magnitude
-                            if dist < closestDist then 
-                                closestDist = dist
-                                target = p 
-                            end
+                            if dist < closestDist then closestDist = dist; target = p end
                         end
                     end
                 end
             end
-            
             if target then
                 local predPos = getPredictedPos(target)
                 if predPos then
@@ -825,4 +799,4 @@ RunService.Heartbeat:Connect(function(dt)
     end
 end)
 
-print("[ROCKET] v8.0 Loaded. Fully expanded & stable.")
+print("[ROCKET] v8.1 Loaded. Smart TP fixed!")
