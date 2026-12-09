@@ -543,3 +543,286 @@ tpBtn.MouseButton1Click:Connect(function()
         end
     end
     -- Если не наш
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if (obj:IsA("Tool") or obj:IsA("Model")) and (obj.Name:lower():find("gun") or obj.Name:lower():find("revolver")) then
+            local targetPart = obj:FindFirstChild("Handle") or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
+            if targetPart then
+                hrp.CFrame = targetPart.CFrame + Vector3.new(0, 3, 0)
+                return
+            end
+        end
+    end
+end)
+
+-- Перетаскивание
+local function makeDraggable(frame, dragPart)
+    local dragging, dragStart, startPos
+    dragPart.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+        end
+    end)
+    dragPart.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+makeDraggable(MainFrame, Title)
+makeDraggable(FloatBtn, FloatBtn)
+
+FloatBtn.MouseButton1Click:Connect(function() MainFrame.Visible = not MainFrame.Visible end)
+
+-- ========== БРОСОК НОЖА ПРИ КЛИКЕ ==========
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    -- Проверка на клик/тап
+    if Config.KnifeAim and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+        local knife = getEquippedTool(LocalPlayer, {"knife"})
+        if knife and getRole(LocalPlayer) == "Murderer" then
+            local target = nil
+            local closestDist = 100
+            
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character then
+                    local r = getRole(p)
+                    if r == "Innocent" or r == "Sheriff" then
+                        local hrp = getHRP(p)
+                        if hrp then
+                            local dist = (hrp.Position - Camera.CFrame.Position).Magnitude
+                            if dist < closestDist then 
+                                closestDist = dist
+                                target = p 
+                            end
+                        end
+                    end
+                end
+            end
+            
+            if target then
+                local predPos = getPredictedPos(target)
+                if predPos then
+                    -- Резко наводим и ждем 0.05 сек, чтобы сервер зафиксировал поворот
+                    Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, predPos)
+                    task.wait(0.05) 
+                end
+            end
+        end
+    end
+end)
+
+-- ========== ОСНОВНОЙ ЦИКЛ ==========
+for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
+Players.PlayerAdded:Connect(createESP)
+Players.PlayerRemoving:Connect(function(p)
+    if ActiveESPs[p] then 
+        ActiveESPs[p].billboard:Destroy()
+        ActiveESPs[p].highlight:Destroy()
+        ActiveESPs[p].tracer:Remove()
+        ActiveESPs[p] = nil 
+    end
+end)
+
+local function onCharacterAdded(player)
+    if player == LocalPlayer then return end
+    task.wait(0.5)
+    attachESP(player)
+end
+
+for _, p in ipairs(Players:GetPlayers()) do
+    p.CharacterAdded:Connect(function() onCharacterAdded(p) end)
+    if p.Character then onCharacterAdded(p) end
+end
+Players.PlayerAdded:Connect(function(p) 
+    p.CharacterAdded:Connect(function() onCharacterAdded(p) end) 
+end)
+
+Workspace.DescendantAdded:Connect(function(obj) 
+    if obj:IsA("Tool") then addGunESP(obj) end 
+end)
+
+LocalPlayer.CharacterAdded:Connect(function(char)
+    task.wait(1)
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum then 
+        hum.WalkSpeed = Config.WalkSpeed
+        hum.JumpPower = Config.JumpPower 
+    end
+end)
+
+-- Anti-AFK
+task.spawn(function()
+    while task.wait(60) do
+        if Config.AntiAFK and LocalPlayer.Character then
+            local hrp = getHRP(LocalPlayer)
+            if hrp then hrp.CFrame = hrp.CFrame * CFrame.new(0, 0.1, 0) end
+        end
+    end
+end)
+
+local updateTimer = 0
+local lastKnifeThrow = 0
+local lastVoidCheck = 0
+
+RunService.Heartbeat:Connect(function(dt)
+    updateTimer = updateTimer + dt
+    
+    -- Логика раз в 0.1 сек (Оптимизация)
+    if updateTimer >= 0.1 then
+        updateTimer = 0
+        local myHRP = getHRP(LocalPlayer)
+        
+        -- Инфо-панель
+        local murdererName, sheriffName = "Нет", "Нет"
+        for _, p in ipairs(Players:GetPlayers()) do
+            local r = getRole(p)
+            if r == "Murderer" then murdererName = p.Name end
+            if r == "Sheriff" then sheriffName = p.Name end
+        end
+        InfoPanel.Text = string.format("Убийца: %s | Шериф: %s", murdererName, sheriffName)
+        
+        -- Обновление ESP
+        if Config.ESP then
+            for player, esp in pairs(ActiveESPs) do
+                if player.Character and esp.adornee and esp.adornee.Parent then
+                    local role = getRole(player)
+                    esp.label.TextColor3 = Theme[role]
+                    esp.highlight.FillColor = Theme[role]
+                    esp.highlight.OutlineColor = Theme[role]
+                    esp.tracer.Color = Theme[role]
+                    
+                    if Config.ESPText and myHRP then
+                        local dist = (esp.adornee.Position - myHRP.Position).Magnitude
+                        if dist <= Config.ESPMaxDistance then
+                            esp.label.Text = string.format("%s (%s) [%d]", player.Name, role, math.floor(dist))
+                            esp.billboard.Enabled = true
+                        else
+                            esp.billboard.Enabled = false
+                        end
+                    else
+                        esp.label.Text = string.format("%s (%s)", player.Name, role)
+                        esp.billboard.Enabled = true
+                    end
+                    
+                    -- Трассеры
+                    if Config.Tracers and myHRP then
+                        local screenPoint = Camera:WorldToScreenPoint(esp.adornee.Position)
+                        if screenPoint.Z > 0 then
+                            esp.tracer.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                            esp.tracer.To = Vector2.new(screenPoint.X, screenPoint.Y)
+                            esp.tracer.Visible = true
+                        else
+                            esp.tracer.Visible = false
+                        end
+                    else
+                        esp.tracer.Visible = false
+                    end
+                else
+                    esp.billboard.Enabled = false
+                    esp.tracer.Visible = false
+                end
+            end
+        end
+    end
+
+    -- Движение
+    updateFly()
+    updateNoclip()
+
+    -- Anti-Void
+    if Config.AntiVoid and tick() - lastVoidCheck > 1 then
+        lastVoidCheck = tick()
+        local hrp = getHRP(LocalPlayer)
+        if hrp and hrp.Position.Y < -50 then
+            hrp.CFrame = CFrame.new(0, 50, 0)
+        end
+    end
+
+    -- Auto-Equip
+    if Config.AutoEquip and LocalPlayer.Character then
+        local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+        local char = LocalPlayer.Character
+        if backpack then
+            for _, tool in ipairs(backpack:GetChildren()) do
+                if tool:IsA("Tool") and (tool.Name:lower():find("gun") or tool.Name:lower():find("knife")) then
+                    local hum = char:FindFirstChildOfClass("Humanoid")
+                    if hum then hum:EquipTool(tool) end
+                    break
+                end
+            end
+        end
+    end
+
+    -- Аимбот Шерифа (ТОЛЬКО если пушка в руках!)
+    if Config.Aimbot and getRole(LocalPlayer) == "Sheriff" then
+        local equippedGun = getEquippedTool(LocalPlayer, {"gun", "revolver"})
+        if equippedGun then
+            local target = nil
+            local closestDist = math.huge
+            
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character and getRole(p) == "Murderer" then
+                    local hrp = getHRP(p)
+                    if hrp then
+                        local dist = (hrp.Position - Camera.CFrame.Position).Magnitude
+                        if dist < closestDist then 
+                            closestDist = dist
+                            target = p 
+                        end
+                    end
+                end
+            end
+            
+            if target then
+                local tHead = target.Character:FindFirstChild("Head") or getHRP(target)
+                if tHead then
+                    local desiredCFrame = CFrame.lookAt(Camera.CFrame.Position, tHead.Position)
+                    Camera.CFrame = Camera.CFrame:Lerp(desiredCFrame, Config.AimbotSmoothness)
+                end
+            end
+        end
+    end
+
+    -- АВТО-БРОСОК НОЖА (Отдельная кнопка)
+    if Config.AutoKnifeThrow and getRole(LocalPlayer) == "Murderer" and tick() - lastKnifeThrow > 1.5 then
+        local knife = getEquippedTool(LocalPlayer, {"knife"})
+        if knife then
+            local target = nil
+            local closestDist = 100
+            
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character then
+                    local r = getRole(p)
+                    if r == "Innocent" or r == "Sheriff" then
+                        local hrp = getHRP(p)
+                        if hrp then
+                            local dist = (hrp.Position - Camera.CFrame.Position).Magnitude
+                            if dist < closestDist then 
+                                closestDist = dist
+                                target = p 
+                            end
+                        end
+                    end
+                end
+            end
+            
+            if target then
+                local predPos = getPredictedPos(target)
+                if predPos then
+                    Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, predPos)
+                    task.wait(0.1)
+                    pcall(function() knife:Activate() end)
+                    lastKnifeThrow = tick()
+                end
+            end
+        end
+    end
+end)
+
+print("[ROCKET] v8.0 Loaded. Fully expanded & stable.")
