@@ -1,8 +1,7 @@
 --[[
-    ROCKET • MM2 Utility v8.1 (GitHub Edition)
-    Функции: ESP, Highlight, Tracers, Sheriff Aimbot, Knife Aimbot (Manual/Auto), 
-              Fly, Noclip, Speed, Jump, TP to Gun, Anti-Void, Anti-AFK.
-    Фикс: Телепорт теперь находит оружие на земле и в инвентаре других игроков.
+    ROCKET • MM2 Utility v8.2
+    Функции: ESP, Highlight, Tracers, Sheriff Aimbot, Knife Aimbot, Hitbox Expander (Slider).
+    Фикс: Телепорт к оружию на земле и в руках.
 ]]
 
 -- ========== СЕРВИСЫ ==========
@@ -32,6 +31,10 @@ local Config = {
     KnifeAim = false,       
     AutoKnifeThrow = false, 
     AutoEquip = true,       
+    
+    -- Хитбокс (Новое)
+    Hitbox = false,
+    HitboxSize = 1,
     
     -- Движение
     WalkSpeed = 16,
@@ -109,6 +112,32 @@ local function getPredictedPos(target)
     return nil
 end
 
+-- ========== ХИТБОКС (НОВОЕ) ==========
+local function updateHitbox(char)
+    if not Config.Hitbox or char == LocalPlayer.Character then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    local head = char:FindFirstChild("Head")
+    
+    if hrp then
+        hrp.Size = Vector3.new(2 * Config.HitboxSize, 2 * Config.HitboxSize, 1 * Config.HitboxSize)
+        hrp.Transparency = 1
+        hrp.CanCollide = false
+    end
+    if head then
+        head.Size = Vector3.new(2 * Config.HitboxSize, 1 * Config.HitboxSize, 1 * Config.HitboxSize)
+        head.Transparency = 1
+        head.CanCollide = false
+    end
+end
+
+local function resetHitbox(char)
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    local head = char:FindFirstChild("Head")
+    if hrp then hrp.Size = Vector3.new(2, 2, 1); hrp.Transparency = 0; hrp.CanCollide = true end
+    if head then head.Size = Vector3.new(2, 1, 1); head.Transparency = 0; head.CanCollide = true end
+end
+
 -- ========== ESP СИСТЕМА ==========
 local ESPFolder = Instance.new("Folder")
 ESPFolder.Name = "ROCKET_ESP"
@@ -161,6 +190,7 @@ local function attachESP(player)
         ActiveESPs[player].adornee = head
     end
     ActiveESPs[player].highlight.Adornee = char
+    updateHitbox(char)
 end
 
 local function addGunESP(gun)
@@ -287,7 +317,7 @@ mainStroke.Thickness = 1.5
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, 0, 0, 45)
 Title.BackgroundTransparency = 1
-Title.Text = "🚀 ROCKET • MM2 [v8.1]"
+Title.Text = "🚀 ROCKET • MM2 [v8.2]"
 Title.TextColor3 = Color3.fromRGB(230, 230, 250)
 Title.Font = Enum.Font.GothamBlack
 Title.TextSize = 18
@@ -417,6 +447,12 @@ local function createToggle(parent, name, key, callback)
             for _, esp in pairs(ActiveESPs) do esp.billboard.Enabled = Config.ESPText end
         elseif key == "GunDropESP" then
             for _, billboard in pairs(GunESPs) do billboard.Enabled = Config.GunDropESP end
+        elseif key == "Hitbox" then
+            if not Config.Hitbox then
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p.Character then resetHitbox(p.Character) end
+                end
+            end
         end
         
         if callback then callback(Config[key]) end
@@ -487,6 +523,16 @@ createToggle(PageCbt, "Наводка Ножа при клике", "KnifeAim")
 createToggle(PageCbt, "АВТО-БРОСОК Ножа", "AutoKnifeThrow")
 createToggle(PageCbt, "Авто-экипировка (Auto-Equip)", "AutoEquip")
 
+-- Новые настройки Хитбокса
+createToggle(PageCbt, "Увеличить Хитбокс (Hitbox)", "Hitbox")
+createSlider(PageCbt, "Размер Хитбокса", "HitboxSize", 1, 15, function(v)
+    if Config.Hitbox then
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p.Character then updateHitbox(p.Character) end
+        end
+    end
+end)
+
 createSlider(PageMov, "Скорость (WalkSpeed)", "WalkSpeed", 16, 150, function(v)
     local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
     if hum then hum.WalkSpeed = v end
@@ -502,7 +548,6 @@ createToggle(PageMov, "Noclip (Сквозь стены)", "Noclip")
 createToggle(PageMisc, "Anti-AFK", "AntiAFK")
 createToggle(PageMisc, "Anti-Void (Спасатель)", "AntiVoid")
 
--- ========== КНОПКА ТЕЛЕПОРТА (ИСПРАВЛЕНА) ==========
 local tpBtn = Instance.new("TextButton")
 tpBtn.Size = UDim2.new(1, -8, 0, 40)
 tpBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 100)
@@ -517,8 +562,6 @@ Instance.new("UICorner", tpBtn).CornerRadius = UDim.new(0, 10)
 tpBtn.MouseButton1Click:Connect(function()
     local myHRP = getHRP(LocalPlayer)
     if not myHRP then return end
-    
-    -- 1. Проверяем других игроков (в руках и рюкзаках)
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LocalPlayer and p.Character then
             local gunInHand = getEquippedTool(p, {"gun", "revolver"})
@@ -531,18 +574,15 @@ tpBtn.MouseButton1Click:Connect(function()
                     end
                 end
             end
-            
             if gunInHand or gunInBP then
                 local targetHRP = getHRP(p)
                 if targetHRP then
                     myHRP.CFrame = targetHRP.CFrame + Vector3.new(0, 2, 0)
-                                            return
+                    return
                 end
             end
         end
     end
-    
-    -- 2. Ищем на земле (Workspace)
     for _, obj in ipairs(Workspace:GetDescendants()) do
         if obj:IsA("Tool") or obj:IsA("Model") then
             local nameLower = obj.Name:lower()
@@ -581,7 +621,6 @@ makeDraggable(FloatBtn, FloatBtn)
 
 FloatBtn.MouseButton1Click:Connect(function() MainFrame.Visible = not MainFrame.Visible end)
 
--- Бросок ножа при клике
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if gameProcessed then return end
     if Config.KnifeAim and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
@@ -612,7 +651,6 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
     end
 end)
 
--- Основной цикл
 for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
 Players.PlayerAdded:Connect(createESP)
 Players.PlayerRemoving:Connect(function(p)
@@ -670,6 +708,15 @@ RunService.Heartbeat:Connect(function(dt)
         updateTimer = 0
         local myHRP = getHRP(LocalPlayer)
         
+        -- ХИТБОКС ОБНОВЛЕНИЕ
+        if Config.Hitbox then
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character then
+                    updateHitbox(p.Character)
+                end
+            end
+        end
+
         local murdererName, sheriffName = "Нет", "Нет"
         for _, p in ipairs(Players:GetPlayers()) do
             local r = getRole(p)
@@ -799,4 +846,4 @@ RunService.Heartbeat:Connect(function(dt)
     end
 end)
 
-print("[ROCKET] v8.1 Loaded. Smart TP fixed!")
+print("[ROCKET] v8.2 Loaded. Hitbox Feature Added!")
