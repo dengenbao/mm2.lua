@@ -1,5 +1,5 @@
 -- ============================================================================
--- СКРИПТ: AETHERIUM (Murder Mystery 2) — ЗАВЕРШЁННЫЙ КОД
+-- СКРИПТ: AETHERIUM (Murder Mystery 2) — ЧАСТЬ 1 ИЗ 2
 -- 4 вкладки, защита от дублей UI, Heartbeat + task.wait(0.1) ESP
 -- ============================================================================
 
@@ -38,10 +38,6 @@ if getgenv then
 	getgenv().AetheriumMM2Loaded = true
 end
 
--- ============================================================================
--- БЛОК 1: КОНФИГУРАЦИЯ И СОСТОЯНИЕ
--- ============================================================================
-
 local Config = {
 	ESP_Highlight = true,
 	ESP_Tracers = false,
@@ -77,10 +73,6 @@ local function trackConnection(conn)
 	end
 	return conn
 end
-
--- ============================================================================
--- БЛОК 2: РОЛИ, КЭШИ И ПОИСК ЦЕЛЕЙ
--- ============================================================================
 
 local ROLE_COLORS = {
 	Innocent = Color3.fromRGB(45, 225, 95),
@@ -284,10 +276,6 @@ local function findNearestTarget(maxFov)
 	return bestPlr, bestHrp, bestPos
 end
 
--- ============================================================================
--- БЛОК 3: ВИЗУАЛ (ESP)
--- ============================================================================
-
 local Highlights = {}
 local TracerLines = {}
 local GunBillboards = {}
@@ -419,10 +407,6 @@ task.spawn(function()
 		task.wait(0.1)
 	end
 end)
-
--- ============================================================================
--- БЛОК 4: БОЙ
--- ============================================================================
 
 local function getEquippedTool(keyword)
 	local char = LocalPlayer and LocalPlayer.Character
@@ -575,9 +559,9 @@ local function stepCombat(dt)
 		end
 	end
 end
-
 -- ============================================================================
--- БЛОК 5: ДВИЖЕНИЕ
+-- СКРИПТ: AETHERIUM (Murder Mystery 2) — ЧАСТЬ 2 ИЗ 2
+-- Движение, прочее, Heartbeat, интерфейс на 4 вкладки и очистка
 -- ============================================================================
 
 local flyBodyGyro, flyBodyVel
@@ -683,10 +667,6 @@ local function stepMovement()
 	end
 end
 
--- ============================================================================
--- БЛОК 6: ПРОЧЕЕ
--- ============================================================================
-
 local function smartTeleportToGun()
 	local char = LocalPlayer and LocalPlayer.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -702,7 +682,6 @@ end
 
 local lastFarmStep = 0
 local function stepMisc()
-	local char = LocalPlayer and LocalPlayer.Characterlocal lastFarmStep = 0
 	local char = LocalPlayer and LocalPlayer.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -750,19 +729,11 @@ if LocalPlayer then
 	end))
 end
 
--- ============================================================================
--- БЛОК 7: ЦИКЛ HEARTBEAT
--- ============================================================================
-
 trackConnection(RunService.Heartbeat:Connect(function(dt)
 	pcall(stepMovement)
 	pcall(stepCombat, dt)
 	pcall(stepMisc)
 end))
-
--- ============================================================================
--- БЛОК 8: ИНТЕРФЕЙС (4 ВКЛАДКИ + СЛАЙДЕРЫ)
--- ============================================================================
 
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = SCRIPT_GUI_NAME
@@ -1152,4 +1123,3 @@ if getgenv then
 end
 
 print("[AETHERIUM] Успешно загружен!")
-    
