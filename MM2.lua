@@ -703,7 +703,6 @@ end
 local lastFarmStep = 0
 local function stepMisc()
 	local char = LocalPlayer and LocalPlayer.Characterlocal lastFarmStep = 0
-local function stepMisc()
 	local char = LocalPlayer and LocalPlayer.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
